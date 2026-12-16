@@ -42,6 +42,8 @@ jobs:
         if: steps.pausa.outputs.abertos == '0' || env.SIMULAR == 'true'
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
         run: |
           set +e
           (
