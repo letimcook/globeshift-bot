@@ -26,14 +26,17 @@ permissions:
   contents: write
   actions: write
 
+# 18 Dez 2026: aqui só correm «mensagens» e «nuvem» (curtas). As outras tarefas (e os crons) encaminham para o
+# volta.yml, que tem grupo próprio: um toque no Telegram já não espera pelo fim de uma volta comprida.
 concurrency:
-  group: bot-globeshift-${{ inputs.tarefa == 'nuvem' && 'nuvem' || 'principal' }}
+  group: bot-globeshift-${{ (inputs.tarefa == 'nuvem' || inputs.tarefa == 'mensagens') && inputs.tarefa || format('encaminhar-{0}', github.run_id) }}
   cancel-in-progress: false
 
 jobs:
   bot:
+    if: ${{ inputs.tarefa == 'mensagens' || inputs.tarefa == 'nuvem' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,6 +94,18 @@ jobs:
           name: registo
           path: ${{ runner.temp }}/registo.enc
           retention-days: 7
+
+  encaminhar:
+    if: ${{ inputs.tarefa != 'mensagens' && inputs.tarefa != 'nuvem' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Arrancar a volta (volta.yml)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAREFA: ${{ inputs.tarefa || 'volta' }}
+          DATA: ${{ inputs.data }}
+        run: gh workflow run volta.yml -R "$GITHUB_REPOSITORY" --ref main -f tarefa="$TAREFA" -f data="$DATA"
       - name: Manter os horários ligados (o GitHub desliga-os após 60 dias sem commits)
         if: always()
         env:
