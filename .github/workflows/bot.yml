@@ -68,6 +68,9 @@ jobs:
           GS_MOTOR_TOKEN: ${{ secrets.GS_MOTOR_TOKEN }}
           GS_CHAVE_NUVEM: ${{ secrets.GS_CHAVE_NUVEM }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
           set +e
           (
