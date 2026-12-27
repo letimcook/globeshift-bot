@@ -1,0 +1,68 @@
+name: Redes (Instagram e Threads)
+# 27 Dez 2026: publicação directa pela API oficial da Meta. Código e estado no repositório privado; registo encriptado.
+run-name: redes ${{ inputs.accao || 'renovar' }}
+on:
+  schedule:
+    - cron: "41 3 * * 1"   # segundas: renova as chaves de 60 dias (o código só o faz de 20 em 20 dias)
+  workflow_dispatch:
+    inputs:
+      accao:
+        type: choice
+        options: [testar, renovar, publicar]
+        default: testar
+      pedido:
+        description: "Só para publicar: caminho do pedido no repositório de estado"
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: redes-globeshift
+  cancel-in-progress: false
+jobs:
+  redes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: letimcook/globeshift-agendador
+          ref: main
+          token: ${{ secrets.ESTADO_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests
+      - name: Redes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ACCAO: ${{ inputs.accao || 'renovar' }}
+          PEDIDO: ${{ inputs.pedido }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
+          GS_CHAVE_NUVEM: ${{ secrets.GS_CHAVE_NUVEM }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          THREADS_TOKEN: ${{ secrets.THREADS_TOKEN }}
+        run: |
+          set +e
+          (
+            set -e
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            if [ "$ACCAO" = publicar ]; then python3 noticias/redes.py publicar "$PEDIDO"; else python3 noticias/redes.py "$ACCAO"; fi
+          ) > "$RUNNER_TEMP/registo.txt" 2>&1
+          rc=$?
+          echo "Terminou com o código $rc (registo no artefacto encriptado)."
+          exit $rc
+      - name: Encriptar o registo
+        if: always()
+        env:
+          CHAVE: ${{ secrets.REGISTO_CHAVE }}
+        run: |
+          touch "$RUNNER_TEMP/registo.txt"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:CHAVE -in "$RUNNER_TEMP/registo.txt" -out "$RUNNER_TEMP/registo.enc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registo
+          path: ${{ runner.temp }}/registo.enc
+          retention-days: 7
