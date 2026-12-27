@@ -13,11 +13,11 @@ on:
         default: false
 permissions:
   contents: write      # só para alojar a imagem publicada no ramo «media»
-concurrency:
-  group: cartoes-globeshift
-  cancel-in-progress: false
 jobs:
   cartoes:
+    concurrency:
+      group: cartoes-globeshift
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -73,3 +73,21 @@ jobs:
           name: registo
           path: ${{ runner.temp }}/registo.enc
           retention-days: 7
+
+  # O agendamento do GitHub atrasa horas: cada volta marca a seguinte. A espera de 15 min é do ambiente «intervalo» (não gasta máquina).
+  # Uma volta nova substitui o despertador da anterior, por isso só há uma corrente.
+  proxima:
+    needs: cartoes
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: intervalo
+    concurrency:
+      group: cartoes-proxima
+      cancel-in-progress: true
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run cartoes.yml --repo "$GITHUB_REPOSITORY" --ref main
